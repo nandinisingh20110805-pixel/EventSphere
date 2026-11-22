@@ -8,11 +8,11 @@ const api = axios.create({
 api.interceptors.request.use((req) => {
     req.headers.token = "secret-token"; //extra information
     return req;
-} , (err) = {})
+} , (err) => {})
 
 api.interceptors.response.use(
     (response) => {
-        return response;
+        return response.data;
     } ,
     (err) => {}
 )

@@ -7,7 +7,6 @@ import { useSelector } from 'react-redux'
 export const Navbar = () => {
   const [isMenuOpen , setMenuOpen] = useState(false)
   const saved = useSelector((state) => state.saved.items);
-  console.log(saved);
   return (
     <div className='sticky top-0 z-40 w-full bg-[#FAF9F5]/90 backdrop-blur-md border-b border-[#EBE8DF]'>
       <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-18'>

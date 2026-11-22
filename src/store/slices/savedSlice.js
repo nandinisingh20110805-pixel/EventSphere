@@ -4,7 +4,7 @@ import { createSlice } from "@reduxjs/toolkit";
 const savedSlice = createSlice({
     name : "saved",
     initialState : {
-        items : [],
+        items : JSON.parse(localStorage.getItem("eventsphere-favorites")) || [],
     },
     reducers : {
         //reducer functions updates the state of its slice
@@ -17,12 +17,14 @@ const savedSlice = createSlice({
                     (e.id || e._id) !== (event.id || event._id)
                 )
             })
+            localStorage.setItem("eventsphere-favorites",JSON.stringify(state.items))
         },
         removeSaved(state){
 
         },
         clearSaved(state){
             state.items = [];
+            localStorage.clear("eventsphere-favorites")
         }
     }
 });
