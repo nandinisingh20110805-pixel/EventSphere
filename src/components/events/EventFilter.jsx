@@ -1,31 +1,51 @@
-import { Link, useSearchParams } from "react-router";
-import React from 'react'
+import { data, Link, useSearchParams } from "react-router";
+import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from "react-redux";
-import { setformat } from "@/store/slices/filterSlice";
+import { format } from "date-fns";
+import { useEventFilters } from "@/hooks/useEventFilters";
+import api from "@/lib/axios";
 
 export const EventFilter = () => {
-    const dispatch = useDispatch();
-    const params = new URLSearchParams();
-    const [parameters, setParams] = useSearchParams();
-    const[searchParams , setSearchParams] = useSearchParams();
+    const {filters,updateParams , searchParams} = useEventFilters();
+    const [categories, setCategories] = useState([]);
+    const [isCategoryLoading, setCategoryLoading] = useState(true);
 
-    const filters = useSelector((state) => state.filters);
-
-
-    function handleFormatChange(f){
+    function handleFormatChange(format){
       {
-        dispatch(setformat(f));
-                  
-        if(f !== ""){
-          params.set("format",`${f}`);
-          setParams(params);
-        } else{
-          setParams("")
-        }
+        updateParams({format : format});
       }
     }
 
+    function handleEntry(entry){
+      updateParams({isPaid : entry});
+    }
+
+    async function fetchCategories() {
+    try {
+      setCategoryLoading(true);
+      let { data } = await api.get("/api/categories");
+      setCategories(data);
+    } catch (error) {}
+    finally{
+      setCategoryLoading(false);
+    }
+  }
+
+  const totalCategoryEvent = useMemo(() => {
+    return categories.reduce((acc,currVal) => {
+    acc += currVal.eventCount;
+    return acc;
+    },0);
+  },[categories])
+
+
+    useEffect(() => {
+    fetchCategories();
+    }, []);
+
     const activeFormat = searchParams.get("format") || filters.format;
+    const activeEntry = filters.isPaid;
+    const activeCategory = filters.category;
 
     return (
     <div className="space-y-4">
@@ -137,73 +157,54 @@ export const EventFilter = () => {
         {/* All Disciplines Pill */}
         <button
           type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-[#1a1a1a] text-white shadow-sm"
+          onClick={() => updateParams({"category" : ""})}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
+            activeCategory === ""
+              ? "bg-stone-800 text-white border-stone-800"
+              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+          }`}
         >
-          <span>All Disciplines</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-white/20 text-white">
-            42
+          <span>All Categories</span>
+          {
+            !isCategoryLoading && <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
+                activeCategory === ""
+                  ? "bg-white/20 text-white"
+                  : "bg-stone-100 text-stone-600"
+              }`}>
+            {totalCategoryEvent}
           </span>
+          }
         </button>
 
-        <button
+        {isCategoryLoading ? 
+        [...Array(6)].map((_, i) => (
+              <div
+                key={i}
+                className="h-8 w-24 rounded-full bg-stone-200 animate-pulse shrink-0"
+              />
+          ))
+          :
+          categories.map((category,i) => {
+          return(
+          <button
+          key={i}
           type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Technology & AI</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            14
+          onClick={() => updateParams({"category" : category.name})}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${activeCategory === category.name ? "bg-stone-800 text-white border-stone-800" : "bg-white border-gray-400 text-stone-600 hover:bg-stone-50" } `}
+          >
+          <span>{category.name}</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
+                    activeCategory === category.name
+                      ? "bg-white/20 text-white"
+                      : "bg-stone-100 text-stone-600"
+                  }`}>
+            {category.eventCount || 0}
           </span>
-        </button>
-
-        <button
-          type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Live Music & Concerts</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            9
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Startups & Venture Capital</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            8
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Fitness & Marathons</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            5
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Arts & Culture</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            4
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-[#E2DFD4]"
-        >
-          <span>Workshops & Masterclasses</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">
-            2
-          </span>
-        </button>
+          </button>
+            )
+          })
+        }
+        
       </div>
 
       {/* Format & Pricing Pills */}
@@ -227,22 +228,37 @@ export const EventFilter = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-stone-700">Admission:</span>
+          <span className="font-semibold text-stone-700">Pricing:</span>
           <button
             type="button"
-            className="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer bg-stone-800 text-white border-stone-800"
+            onClick={() => handleEntry("")}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              activeEntry === "" || null
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600"
+            }`}
           >
             All
           </button>
           <button
             type="button"
-            className="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            onClick={() => handleEntry(false)}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              activeEntry === false
+                ? "bg-emerald-700 text-white border-emerald-700"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            }`}
           >
             Free
           </button>
           <button
             type="button"
-            className="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            onClick={() => handleEntry(true)}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              activeEntry === true
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            }`}
           >
             Paid
           </button>

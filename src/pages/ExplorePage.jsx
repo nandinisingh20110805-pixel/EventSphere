@@ -5,7 +5,7 @@ import { EventCard } from "@/components/events/EventCard";
 import {useInView} from "react-intersection-observer"
 import { EventFilter } from "@/components/events/EventFilter";
 import { useDispatch, useSelector } from "react-redux";
-import { setformat } from "@/store/slices/filterSlice";
+import { useEventFilters } from "@/hooks/useEventFilters";
 
 export const ExplorePage = () => {
   const [events,setEvents] = useState([]);
@@ -16,10 +16,9 @@ export const ExplorePage = () => {
     total : 0, 
     hasMore : false})
 
-  const filters = useSelector((state) => state.filters)
-  const dispatch = useDispatch();
+  const {filters, apiQueryString} = useEventFilters();
+
   const activeRequestId = useRef(0);
-  const [searchParam,setSearchParam] = useSearchParams();
 
   const {ref,inView} = useInView({
     threshold : 0.5,
@@ -27,19 +26,21 @@ export const ExplorePage = () => {
 
   async function fetchEvents(page = 1, append = false){
     const thisrequestId = ++activeRequestId.current;
+
      if(page === 1) setLoading(true);
      else setpaginate(true);
-     const params = new URLSearchParams();
-     if(filters.format){
-      params.set("format", filters.format);
-     }
-     params.set("page", page);
+     let str = [`${apiQueryString()}`, `page=${page}`].filter(Boolean).join("&");
+
       try{
-      const res = await api.get(`/api/events?${params.toString()}`);
+      // const res = await api.get(`/api/events?page=${page}&${apiQueryString()}`);
+
+      const res = await api.get(`/api/events?${str}`);
 
       if(thisrequestId !== activeRequestId.current){
-        return;
+        return
       }
+
+      // setSearchParam(params);
 
       if(append){
         setEvents((prev) => [...prev,...res.data]);
@@ -56,18 +57,26 @@ export const ExplorePage = () => {
       }
     }
 
-  useEffect(() => {
-    const urlFormat = searchParam.get("format");
-    if(urlFormat){
-      dispatch(setformat(urlFormat));
-    }else{
-      dispatch(setformat(""))
-    }
-  },[searchParam, dispatch])   
+  // useEffect(() => {
+  //   const urlFormat = searchParam.get("format");
+  //   const urlIsPaid = searchParam.get("isPaid");
+  //   if(urlFormat){
+  //     dispatch(setformat(urlFormat));
+  //   }else{
+  //     dispatch(setformat(""))
+  //   }
+
+  //   if(urlIsPaid){
+  //     dispatch(setEntry(urlIsPaid === "true" ? true : false));
+  //   }else{
+  //     dispatch(setEntry(""))
+  //   }
+
+  // },[searchParam, dispatch])   
 
   useEffect(()=>{
     fetchEvents();
-  },[filters.format])
+  },[filters])
 
   useEffect(()=>{
     if(inView && pagination.hasMore && !isLoading && !paginate) {
