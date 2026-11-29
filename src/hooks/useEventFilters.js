@@ -9,7 +9,11 @@ export function useEventFilters(){
       format: searchParams.get("format") || "",
       isPaid:
       searchParams.get("isPaid") === "true" ? true : searchParams.get("isPaid") === "false" ? false : "",
-      category : searchParams.get("category") || ""
+      category : searchParams.get("category") || "",
+      search : searchParams.get("search") || "",
+      city : searchParams.get("city") || "",
+      sort : searchParams.get("sort") || "startDate",
+      order : searchParams.get("order") || "asc"
     };
   }, [searchParams]);
 
@@ -30,16 +34,27 @@ export function useEventFilters(){
 
     function apiQueryString(){
     const params = new URLSearchParams(searchParams);
-    //  if(filters.format){
-    //   params.set("format", filters.format);
-    //  }
-    //  if(filters.isPaid !== ""){
-    //   params.set("isPaid",String(filters.isPaid))
-    //  }
-    //  if(filters.category){
-    //     params.set("category", filters.category)
-    //  }
-
+     if(filters.format){
+      params.set("format", filters.format);
+     }
+     if(filters.isPaid !== ""){
+      params.set("isPaid",String(filters.isPaid))
+     }
+     if(filters.category){
+        params.set("category", filters.category)
+     }
+     if(filters.search){
+        params.set("search", filters.search)
+     }
+     if(filters.city){
+        params.set("city" , filters.city)
+     }
+     if(filters.sort){
+        params.set("sort",filters.sort)
+     }
+     if(filters.order){
+        params.set("order",filters.order)
+     }
      return params.toString();
     }
 
