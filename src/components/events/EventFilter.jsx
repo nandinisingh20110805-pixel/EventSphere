@@ -1,11 +1,12 @@
 import { data, Link, useSearchParams } from "react-router";
 import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from "react-redux";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { useEventFilters } from "@/hooks/useEventFilters";
 import api from "@/lib/axios";
 import { UseDebouncing } from "@/hooks/UseDebouncing";
-import { Calendar, ChevronDown, MapPin, Search, VectorPolygon, X } from "lucide-react";
+import { Calendar, ChevronDown, MapPin, Rotate3D, RotateCcw, Search, VectorPolygon, X } from "lucide-react";
+import {DayPicker} from "react-day-picker"
 
 const CITIES = [
   "All",
@@ -23,11 +24,16 @@ const CITIES = [
 ];
 
 export const EventFilter = () => {
-    const {filters,updateParams , searchParams} = useEventFilters();
+    const {filters,updateParams , searchParams, hasActiveFilters,resetFilters} = useEventFilters();
     const [categories, setCategories] = useState([]);
     const [isCategoryLoading, setCategoryLoading] = useState(true);
     const [searchVal, setSearchVal] = useState(filters.search);
     const debouncedValue = UseDebouncing(searchVal, 350);
+    const [isDatePickerOpen, setDatePicker] = useState(false)
+    const [calendarTab, setCalendarTab] = useState("dates")
+    const [range, setRange] = useState({
+      from : filters.startDate ? parseISO(filters.startDate) : undefined, 
+      to : filters.endDate ? parseISO(filters.endDate) : undefined})
 
     const isDebouncing = searchVal.trim() !== filters.search;
 
@@ -64,6 +70,39 @@ export const EventFilter = () => {
     function handleSorting(value){
       const [sort, order] = value.split('_');
       updateParams({sort : sort, order : order})
+    }
+
+    function handleRangeSelect(r, triggerDate){
+      if(!triggerDate){
+        setRange({from : undefined , to : undefined});
+        updateParams({startDate : null, endDate : null});
+        return;
+      }
+      let clickedTime = new Date(triggerDate).getTime();
+      let fromTime = range.from ? new Date(range.from).getTime() : undefined;
+      let endTime = range.to ? new Date(range.to).getTime() : undefined;
+      let isRangeActive = (fromTime && endTime && fromTime !== endTime)
+      console.log(isRangeActive);
+      let nextRange;
+
+      if(clickedTime === fromTime || clickedTime === endTime){
+        //double click
+        nextRange = {from : triggerDate , to : triggerDate}
+      }
+      else if((clickedTime < fromTime || clickedTime > endTime) && isRangeActive){
+        //reset
+        nextRange = {from : triggerDate , to : triggerDate}
+      }
+      else if(clickedTime > fromTime){
+        //range
+        nextRange = {from : range.from , to : triggerDate};
+      }
+      else{
+        nextRange = {from : triggerDate, to: triggerDate};
+      }
+      setRange(nextRange);
+      updateParams({startDate : format(nextRange.from, 'yyyy-MM-dd'), 
+        endDate : nextRange.to ? format(nextRange.to,'yyyy-MM-dd') : format(nextRange.from, 'yyyy-MM-dd')});
     }
 
     async function fetchCategories() {
@@ -170,6 +209,7 @@ export const EventFilter = () => {
         {/* Date Filter */}
         <div className="relative">
           <button
+          onClick={() => setDatePicker(prev => !prev)}
             type="button"
             className="flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
           >
@@ -181,6 +221,115 @@ export const EventFilter = () => {
               <ChevronDown className="h-3 w-3"/>
             </span>
           </button>
+
+          {
+            isDatePickerOpen && <div className="fixed inset-x-3 top-20 sm:top-auto sm:inset-x-auto sm:absolute sm:right-0 sm:mt-2 z-50 bg-white rounded-3xl shadow-2xl border border-[#EBE8DF] p-4 sm:p-6 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto sm:max-h-none sm:overflow-visible w-auto sm:w-167.5 max-w-[calc(100vw-1.5rem)] sm:max-w-167.5">
+                {/* Top Segmented Control (Dates vs Flexible) */}
+                <div className="flex justify-center mb-4 sm:mb-5">
+                  <div className="inline-flex p-1 bg-[#EBEAE5] rounded-full">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarTab("dates")}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      calendarTab === "dates"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                    >
+                      Dates
+                    </button>
+                    <button
+                      type="button" 
+                      onClick={() => setCalendarTab("flexible")}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      calendarTab === "flexible"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                    >
+                      Flexible
+                    </button>
+                  </div>
+                </div>
+
+                {calendarTab === 'dates' ? (
+                  <>
+                    <div className="flex justify-center overflow-x-auto py-1">
+                       <DayPicker 
+                       disabled={{before : new Date()}}
+                       numberOfMonths={2}
+                       mode="range"
+                       selected={range}
+                       onSelect={handleRangeSelect}
+                       pagedNavigation
+                       navLayout="around"
+                       formatters={{
+                        formatWeekdayName : (date) => {
+                          return ["Sun", "Mon","Tue","Wed","Thu","Fri","Sat"][date.getDay()]
+                        }
+                       }}
+                       className="airbnb-day-picker"
+                       />
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-6 px-3 space-y-4 max-w-lg mx-auto">
+                    <div className="text-center">
+                      <h4 className="text-sm font-bold text-stone-900">
+                        When do you want to explore?
+                      </h4>
+                      <p className="text-xs text-stone-500 mt-1">
+                        Pick a quick timeframe for upcoming gatherings
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+                      {[
+                        { id: 'today', label: 'Today', desc: 'Happening today' },
+                        { id: 'weekend', label: 'This Weekend', desc: 'Upcoming Sat & Sun' },
+                        { id: 'week', label: 'Next 7 Days', desc: 'Next seven days' },
+                        { id: 'month', label: 'This Month', desc: 'Through month-end' },
+                        { id: 'nextMonth', label: 'Next Month', desc: 'All of next month' },
+                      ].map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="p-3.5 rounded-2xl border border-[#E0DCCF] hover:border-stone-900 bg-[#FAF9F5] hover:bg-white text-left transition-all cursor-pointer group shadow-2xs hover:shadow-xs"
+                        >
+                          <div className="text-xs font-bold text-stone-800 group-hover:text-black">
+                            {p.label}
+                          </div>
+                          <div className="text-[11px] text-stone-400 mt-1">
+                            {p.desc}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Popover Footer */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 sm:pt-4 mt-3 border-t border-[#F2EFE8]">
+                  <div className="text-xs text-stone-600 font-medium">
+                   1. Click on a start date
+                  </div>
+                  <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3">
+                     
+                      <button
+                        type="button" 
+                        className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
+                      >
+                        Clear dates
+                      </button> 
+                    <button
+                      type="button"
+                      className="px-6 py-2 bg-[#222222] hover:bg-black text-white text-xs font-semibold rounded-full cursor-pointer transition-all shadow-sm active:scale-95 ml-auto sm:ml-0"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              </div>
+          }
         </div>
 
         {/* Sorting Dropdown */}
@@ -202,13 +351,19 @@ export const EventFilter = () => {
         </div>
 
         {/* Reset Filters CTA */}
-        <button
+        {
+         hasActiveFilters && <button
+          onClick={() => {
+            resetFilters();
+            setSearchVal("");
+          }}
           type="button"
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition-colors shrink-0 cursor-pointer"
         >
-          <span>🔄</span>
+          <span><RotateCcw className="h-4 w-4"/></span>
           <span>Reset</span>
         </button>
+        }
       </div>
 
 

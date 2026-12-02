@@ -13,7 +13,9 @@ export function useEventFilters(){
       search : searchParams.get("search") || "",
       city : searchParams.get("city") || "",
       sort : searchParams.get("sort") || "startDate",
-      order : searchParams.get("order") || "asc"
+      order : searchParams.get("order") || "asc",
+      startDate : searchParams.get("startDate"|| null),
+      endDate : searchParams.get("endDate") || null
     };
   }, [searchParams]);
 
@@ -55,7 +57,24 @@ export function useEventFilters(){
      if(filters.order){
         params.set("order",filters.order)
      }
+     if(filters.startDate){
+        params.set("startDate", filters.startDate);
+     }
+     if(filters.endDate){
+        params.set("endDate", filters.endDate);
+     }
      return params.toString();
+    }
+
+    const hasActiveFilters = useMemo(() =>{
+        return Boolean(filters.search || filters.category || filters.city ||
+            filters.isPaid !== "" || filters.order !== "asc" ||
+            filters.sort !== "startDate" || filters.format
+        )
+    },[filters])
+
+    function resetFilters(){
+        setSearchParams(new URLSearchParams());
     }
 
     return{
@@ -63,5 +82,7 @@ export function useEventFilters(){
         updateParams,
         searchParams,
         filters,
+        hasActiveFilters,
+        resetFilters
     }
 }
