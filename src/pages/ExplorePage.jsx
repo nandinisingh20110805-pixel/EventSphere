@@ -6,8 +6,10 @@ import {useInView} from "react-intersection-observer"
 import { EventFilter } from "@/components/events/EventFilter";
 import { useDispatch, useSelector } from "react-redux";
 import { useEventFilters } from "@/hooks/useEventFilters";
+import { MapPin, Search, X } from "lucide-react";
 
 export const ExplorePage = () => {
+  
   const [events,setEvents] = useState([]);
   const [isLoading, setLoading] = useState(true);
   const [paginate, setpaginate] = useState(false);
@@ -16,7 +18,7 @@ export const ExplorePage = () => {
     total : 0, 
     hasMore : false})
 
-  const {filters, apiQueryString} = useEventFilters();
+  const {filters, updateParams, apiQueryString} = useEventFilters();
 
   const activeRequestId = useRef(0);
 
@@ -105,33 +107,77 @@ export const ExplorePage = () => {
       {/* Results Header with Active Filter Tags */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-stone-500 pt-2 border-b border-[#EBE8DF] pb-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <span>
+          {
+            events.length ? <span>
             Showing <strong className="text-stone-800">{events.length}</strong> events of {pagination.total}
+          </span> : <span>
+            Showing <strong className="text-stone-800">{events.length}</strong> events
           </span>
+          }
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 text-[#C2410C] border border-orange-200">
-            <span>📍</span>
+          {
+            filters.city != "" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 text-[#C2410C] border border-orange-200">
+            <span><MapPin className="h-3 w-3"/></span>
             <span>City: Bengaluru</span>
             <button
               type="button"
               className="hover:text-rose-700 ml-0.5 cursor-pointer"
               aria-label="Remove city filter"
             >
-              ✕
+              <X 
+              onClick={(e) => {
+                e.stopPropagation();
+                updateParams({city : ""});
+              }}
+              className="h-3 w-3"/>
             </button>
-          </span>
+          </span> 
+          }
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-800 border border-stone-200">
+          {
+            filters.category && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-800 border border-stone-200">
             <span className="text-[#E65100]">🏷️</span>
-            <span>Category: Technology & AI</span>
+            <span>Category: {filters.category}</span>
             <button
               type="button"
               className="hover:text-rose-700 ml-0.5 cursor-pointer"
               aria-label="Remove category filter"
             >
-              ✕
+              <X 
+              onClick={(e) => {
+                e.stopPropagation();
+                updateParams({category : ""})
+              }}
+              className="h-3 w-3"
+              />
             </button>
           </span>
+          }
+
+          {
+            filters.startDate &&  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 text-[#C2410C] border border-orange-200">
+            <span className="text-[#E65100]">🏷️</span>
+            <span>Dates : {filters.startDate} 
+              {
+                filters.startDate !== filters.endDate ? ` to ${filters.endDate}` : ""
+              }
+            </span>
+            <button
+              type="button"
+              className="hover:text-rose-700 ml-0.5 cursor-pointer"
+              aria-label="Remove category filter"
+            >
+              <X 
+              onClick={(e) => {
+                e.stopPropagation();
+                
+                updateParams({startDate : "" , endDate : ""})
+              }}
+              className="h-3 w-3"
+              />
+            </button>
+          </span>
+          }
         </div>
       </div>
 
@@ -153,7 +199,7 @@ export const ExplorePage = () => {
       </div>
     </div>
   ))}
-            </div> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            </div> : events.length ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {
             events?.map((event)=>{
               return(
@@ -161,7 +207,22 @@ export const ExplorePage = () => {
               )
             })
           }          
-        </div>}
+        </div> : (
+          <div className="bg-white rounded-3xl border border-[#EBE8DF] p-12 text-center max-w-lg mx-auto space-y-4 shadow-subtle">
+            <div className="w-14 h-14 bg-stone-100 rounded-2xl flex items-center justify-center mx-auto text-stone-400">
+              <Search className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-bold text-base text-stone-900">
+                No events matched your criteria
+              </h3>
+              <p className="text-xs text-stone-500">
+                Try adjusting your search terms, changing the city filter, or
+                broadening the date range.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Bottom indicator */}
         {/* sentinal element */}

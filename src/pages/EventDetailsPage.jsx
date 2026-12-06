@@ -29,7 +29,7 @@ export default function EventDetailsPage() {
   const[reviews, setReviews] = useState(null);
   const dispatch = useDispatch();
 
-  const isSaved = useSelector((state) => state.saved.items.some((e) => (e.id || e._id) === (event.id || event._id)));
+  const isSaved = useSelector((state) => state.saved.items?.some((e) => (e?.id || e?._id) === (event?.id || event?._id)));
 
 
   useEffect(()=>{

@@ -1,7 +1,7 @@
 import { data, Link, useSearchParams } from "react-router";
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from "react-redux";
-import { format, parseISO } from "date-fns";
+import { addDays, endOfMonth, format, isSaturday, nextSaturday, parseISO, setDate } from "date-fns";
 import { useEventFilters } from "@/hooks/useEventFilters";
 import api from "@/lib/axios";
 import { UseDebouncing } from "@/hooks/UseDebouncing";
@@ -32,16 +32,24 @@ export const EventFilter = () => {
     const [isDatePickerOpen, setDatePicker] = useState(false)
     const [calendarTab, setCalendarTab] = useState("dates")
     const [range, setRange] = useState({
-      from : filters.startDate ? parseISO(filters.startDate) : undefined, 
-      to : filters.endDate ? parseISO(filters.endDate) : undefined})
+      from : filters.startDate ? parseISO(filters.startDate) : null, 
+      to : filters.endDate ? parseISO(filters.endDate) : null})
 
     const isDebouncing = searchVal.trim() !== filters.search;
+    const [isMobile , setIsMobile] = useState(false);
+    const datePicker = useRef(null);
+
+    useEffect(() => {
+      if(filters.search === ""){
+        setSearchVal("");
+      }
+    }, [filters.search]);
 
     useEffect(() => {
       const trimmedVal = debouncedValue.trim();
       if(trimmedVal !== filters.search) updateParams({search : trimmedVal});
         
-    } , [debouncedValue,filters.search])
+    } , [debouncedValue])
 
     function handlesearch(e){
       e.preventDefault();
@@ -64,7 +72,13 @@ export const EventFilter = () => {
 
     function clearSearch(){
       setSearchVal("");
-      updateParams({search : ""});
+      // updateParams({search : ""});
+    }
+
+    function handleClearDates(e){
+      e.stopPropagation();
+      setRange({from : null , to : null});
+      updateParams({startDate : undefined , endDate : undefined})
     }
 
     function handleSorting(value){
@@ -105,6 +119,92 @@ export const EventFilter = () => {
         endDate : nextRange.to ? format(nextRange.to,'yyyy-MM-dd') : format(nextRange.from, 'yyyy-MM-dd')});
     }
 
+    function applyPreset(id){
+      const today = new Date();
+      // let nextRange;
+
+      // if(id === "today"){
+      //   nextRange = {from : today , to : today}
+      // }
+      // if(id === "weekend"){
+      //   const sat = isSaturday(today) ? today : nextSaturday(today);
+      //   nextRange = {from : sat , to : addDays(sat,1)};
+      // }
+
+      // if(id === "week"){
+      //   nextRange = {from : addDays(today,1), to : addDays(today,7)};
+      // }
+
+      // if(id === "month"){
+      //   nextRange = {
+      //     from : today,
+      //     to : endOfMonth(today)
+      //   }
+      // }
+
+      // if(id === "nextMonth"){
+      //   nextRange = {
+      //     from : addDays(endOfMonth(today),1),
+      //     to : endOfMonth(addDays(endOfMonth(today),1))
+      //   }
+      // }
+
+      const presets = {
+        today : () => ({
+          from : today , 
+          to : today}),
+        weekend : () => {
+           const sat = isSaturday(today) ? today : nextSaturday(today);
+           return {from : sat , to : addDays(sat,1)};
+        },
+        week : () => {
+          return {from : addDays(today,1), to : addDays(today,7)};
+        },
+        month : () => {
+          return {
+          from : today,
+          to : endOfMonth(today)
+        }
+        },
+        nextMonth : () => {
+          return {
+          from : addDays(endOfMonth(today),1),
+          to : endOfMonth(addDays(endOfMonth(today),1))
+        }
+        }
+      }
+
+      const rangeFun = presets[id];
+      if(!rangeFun) return;
+
+      const {from , to} = rangeFun();
+
+      setRange({from, to});
+        updateParams({startDate : format(from , "yyyy-MM-dd"),
+          endDate : format(to, "yyyy-MM-dd")
+        })
+    }
+
+    useEffect(() => {//for reset of filter date feature 
+      if(!filters.startDate){
+        setRange({from : null, to : null});
+      }
+    }, [filters.startDate])
+
+    function dateLabel(){
+
+      if(!range.from){
+        return "Filter By Date"
+      }
+
+      //individual date selected
+      if(new Date(range.from).getTime() === new Date(range.to).getTime()){
+        return format(range.from, "MMM dd yyyy")
+      }
+
+      return `${format(range?.from, "MMM dd")} - ${format(range?.to, "MMM dd, yyyy")}`
+    }
+
     async function fetchCategories() {
     try {
       setCategoryLoading(true);
@@ -115,6 +215,31 @@ export const EventFilter = () => {
       setCategoryLoading(false);
     }
   }
+
+    useEffect(() => {
+      if(!isDatePickerOpen) return;
+
+      function closeDatePicker(e){
+        if(datePicker.current && !datePicker.current.contains(e.target)){
+          setDatePicker(false);
+        }
+      }
+
+      document.addEventListener("click",closeDatePicker)
+
+      return () => document.removeEventListener("click", closeDatePicker)
+    }, [isDatePickerOpen])
+
+    useEffect(()=> {
+      function checkMobile(){
+        if(window.innerWidth < 640){
+        setIsMobile(true);
+      }
+      }
+      checkMobile();
+      window.addEventListener("resize",checkMobile);
+      return () => window.removeEventListener("resize",checkMobile)
+    },[])
 
   const totalCategoryEvent = useMemo(() => {
     return categories.reduce((acc,currVal) => {
@@ -131,6 +256,7 @@ export const EventFilter = () => {
     const activeFormat = searchParams.get("format") || filters.format;
     const activeEntry = filters.isPaid;
     const activeCategory = filters.category;
+    const activeSorting = `${filters.sort}_${filters.order}`
 
     return (
     <div className="space-y-4">
@@ -207,7 +333,7 @@ export const EventFilter = () => {
         </div>
 
         {/* Date Filter */}
-        <div className="relative">
+        <div className="relative min-w-35" ref={datePicker}>
           <button
           onClick={() => setDatePicker(prev => !prev)}
             type="button"
@@ -216,9 +342,14 @@ export const EventFilter = () => {
             <span>
               <Calendar className="h-4 w-4"/>
             </span>
-            <span>Filter by Date</span>
+            <span>{dateLabel()}</span>
             <span className="text-stone-400 text-xs">
-              <ChevronDown className="h-3 w-3"/>
+              {
+                range.from ? (<X
+                   onClick={(e) => handleClearDates(e)}
+                   className="w-3 h-3"/>) : 
+                <ChevronDown className="w-3 h-3"/>
+              }
             </span>
           </button>
 
@@ -257,7 +388,7 @@ export const EventFilter = () => {
                     <div className="flex justify-center overflow-x-auto py-1">
                        <DayPicker 
                        disabled={{before : new Date()}}
-                       numberOfMonths={2}
+                       numberOfMonths={ isMobile ? 1 : 2}
                        mode="range"
                        selected={range}
                        onSelect={handleRangeSelect}
@@ -291,6 +422,7 @@ export const EventFilter = () => {
                         { id: 'nextMonth', label: 'Next Month', desc: 'All of next month' },
                       ].map((p) => (
                         <button
+                          onClick={() => applyPreset(p.id)}
                           key={p.id}
                           type="button"
                           className="p-3.5 rounded-2xl border border-[#E0DCCF] hover:border-stone-900 bg-[#FAF9F5] hover:bg-white text-left transition-all cursor-pointer group shadow-2xs hover:shadow-xs"
@@ -310,17 +442,20 @@ export const EventFilter = () => {
                 {/* Popover Footer */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 sm:pt-4 mt-3 border-t border-[#F2EFE8]">
                   <div className="text-xs text-stone-600 font-medium">
-                   1. Click on a start date
+                    selected Date - {!range?.from ? "1. Click on a start date" : new Date(range?.from).getTime() === new Date(range?.to).getTime() ? format(range?.from , "yyyy-MM-dd") : `${format(range.from , "MMM dd,yyyy")} - ${format(range.to, "MMM dd,yyyy")}`
+                   }
                   </div>
                   <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3">
                      
-                      <button
-                        type="button" 
-                        className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
-                      >
-                        Clear dates
-                      </button> 
+                    {range.from && <button
+                      onClick={handleClearDates}
+                      type="button" 
+                      className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
+                    >
+                      Clear dates
+                    </button> }
                     <button
+                      onClick={() => setDatePicker(false)}
                       type="button"
                       className="px-6 py-2 bg-[#222222] hover:bg-black text-white text-xs font-semibold rounded-full cursor-pointer transition-all shadow-sm active:scale-95 ml-auto sm:ml-0"
                     >
@@ -336,6 +471,7 @@ export const EventFilter = () => {
         <div className="relative min-w-[140px]">
           <select
             onChange={(e) => handleSorting(e.target.value)}
+            value={activeSorting}
             name="sort"
             className="w-full px-3 py-2 text-xs font-medium rounded-xl bg-[#FAF9F5] border border-[#DDD9CE] focus:border-[#E65100] outline-none text-stone-800 appearance-none cursor-pointer"
           >
@@ -353,9 +489,10 @@ export const EventFilter = () => {
         {/* Reset Filters CTA */}
         {
          hasActiveFilters && <button
-          onClick={() => {
+          onClick={(e) => {
             resetFilters();
-            setSearchVal("");
+            // handleClearDates(e);
+            setDatePicker(false);
           }}
           type="button"
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition-colors shrink-0 cursor-pointer"
